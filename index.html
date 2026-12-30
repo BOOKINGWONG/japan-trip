@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+<meta charset="UTF-8">
+<title>日本冬日之旅 2027</title>
+<style>
+body{margin:0;background:#15182b;color:#fff;font-family:sans-serif;text-align:center}
+canvas{width:min(96vw,150vh);display:block;margin:12px auto;border-radius:12px}
+button{font-size:18px;padding:10px 20px;margin:6px;border:0;border-radius:20px;background:#ff8fa3;cursor:pointer}
+button:disabled{opacity:.4}
+</style>
+</head>
+<body>
+<canvas id="c" width="1920" height="1080"></canvas>
+<button id="play">▶ Preview</button>
+<button id="rec">⏺ Record</button>
+<label>Photos: <input id="files" type="file" accept="image/*" multiple></label>
+<p id="msg">Ready</p>
+<script>
+const D = 12, FONT = '"PingFang HK","Microsoft JhengHei","Noto Sans TC",sans-serif';
+const S = [
+ {t:'日本冬日之旅 2027', s:'大阪・神戶・京都・奈良', c:['#243b6b','#f7a072'], g:'hill', e:['✈️','🗾','🧳'], fx:'snow',
+  r:[], cap:['準備好未？我哋出發啦！','八日七夜，由大阪玩到奈良','一齊去搵冬日嘅日本']},
+ {t:'抵達大阪', s:'Day 1', c:['#1b1b4b','#c65b8a'], g:'city', e:['🎡','🛍️','🌃'], fx:'stars',
+  r:['抵達大阪','梅田購物','城市夜景'], cap:['終於到大阪喇！','第一站，梅田行街買嘢','夜晚嘅燈光好靚呀']},
+ {t:'大阪海遊館', s:'Day 2', c:['#0b4f7a','#5cc8d7'], g:'sea', e:['🐋','🐠','🎡'], fx:'bubbles',
+  r:['大阪海遊館','睇鯨鯊','摩天輪'], cap:['今日去探望海洋朋友','鯨鯊真係好大條呀！','再坐摩天輪睇海景']},
+ {t:'勝尾寺・箕面瀑布', s:'Day 3', c:['#4f7f78','#f3d9a4'], g:'hill', e:['🎎','⛩️','💦'], fx:'snow',
+  r:['勝尾寺','達摩不倒翁','箕面瀑布'], cap:['周圍都係得意嘅達摩','許個願，祝大家心想事成','行入山林，聽瀑布聲']},
+ {t:'神戶一日遊', s:'Day 4', c:['#54417f','#ff9e6d'], g:'sea', e:['🐧','🥟','⚓'], fx:'stars',
+  r:['神戶動物王國','南京町中華街','神戶港日落'], cap:['同動物近距離見面','去南京町搵好嘢食','喺海港等日落']},
+ {t:'京都古都漫步', s:'Day 5', c:['#8c3b3b','#f6c28b'], g:'hill', e:['⛩️','🦊','🍵'], fx:'petals',
+  r:['京都寺院','紅色鳥居','傳統街道'], cap:['穿過一座座紅色鳥居','慢慢行，感受古都味道','飲杯熱抹茶，好舒服']},
+ {t:'動物・古寺・夕陽', s:'Day 6', c:['#3f3a73','#ffb26b'], g:'city', e:['🦙','🛕','🌇'], fx:'stars',
+  r:['Animeal','四天王寺','HARUKAS 300 日落'], cap:['同可愛動物玩一陣','參觀四天王寺','登上高空，睇大阪日落']},
+ {t:'奈良小鹿與花火', s:'Day 7', c:['#10132f','#a3452f'], g:'hill', e:['🦌','🎆','🔥'], fx:'fireworks',
+  r:['奈良小鹿','煙花','若草山燒山祭'], cap:['小鹿，你好呀！','夜空開滿花火','火光照亮成座山']},
+ {t:'再見日本', s:'Day 8', c:['#5279a8','#ffd1ba'], g:'city', e:['🛫','🎁','👋'], fx:'petals',
+  r:['執拾行李','前往機場','返程'], cap:['行李裝滿手信','心入面裝滿回憶','拜拜日本，下次再見！']},
+ {t:'多謝收看', s:'Japan Winter Adventure 2027', c:['#33285c','#ff9eae'], g:'hill', e:['❤️','📸','🌸'], fx:'petals',
+  r:[], cap:['八日旅程，滿滿回憶','最緊要係一齊去','下一站，去邊好呢？']}
+];
+const $ = id => document.getElementById(id);
+const cv = $('c'), x = cv.getContext('2d'), photos = {}, TOTAL = S.length * D;
+const rnd = n => { const v = Math.sin(n * 127.1) * 43758.5453; return v - Math.floor(v); };
+const clamp = v => Math.max(0, Math.min(1, v));
+const ease = v => 1 - Math.pow(1 - clamp(v), 3);
+
+function text(s, X, Y, size, color, align = 'left', bold = true) {
+  x.font = `${bold ? 'bold ' : ''}${size}px ${FONT}`;
+  x.textAlign = align; x.textBaseline = 'middle';
+  x.fillStyle = color; x.fillText(s, X, Y);
+}
+function box(X, Y, w, h, r, color) {
+  x.beginPath(); x.roundRect(X, Y, w, h, r); x.fillStyle = color; x.fill();
+}
+function ground(type, u) {
+  if (type === 'city') {
+    for (let i = 0; i < 26; i++) {
+      const h = 160 + rnd(i) * 340, X = i * 80 - u * 5;
+      x.fillStyle = '#17193acc'; x.fillRect(X, 1080 - h, 74, h);
+      for (let j = 0; j < h / 45 - 1; j++) for (let k = 0; k < 2; k++)
+        if (rnd(i * 31 + j * 7 + k) > .4) {
+          x.fillStyle = '#ffe08acc'; x.fillRect(X + 14 + k * 28, 1100 - h + j * 45, 14, 20);
+        }
+    }
+    return;
+  }
+  const sea = type === 'sea';
+  for (let l = 0; l < 3; l++) {
+    x.beginPath(); x.moveTo(0, 1080);
+    for (let X = 0; X <= 1920; X += 20) {
+      const wave = sea ? Math.sin(X / 110 + u * (1 + l * .4) + l) * 16
+                       : Math.sin(X / (260 - l * 40) + l * 2 + u * .04) * 85;
+      x.lineTo(X, 720 + l * 95 + wave);
+    }
+    x.lineTo(1920, 1080);
+    x.fillStyle = (sea ? ['#2b83a6', '#1c6689', '#114a69'] : ['#53677f', '#3d5068', '#29394f'])[l];
+    x.fill();
+  }
+}
+function effects(type, u) {
+  if (type === 'fireworks') {
+    for (let b = 0; b < 7; b++) {
+      const a = (u - b * 1.5) % 3; if (a < 0) continue;
+      const cx = 850 + rnd(b) * 950, cy = 130 + rnd(b + 9) * 260;
+      x.globalAlpha = 1 - a / 3;
+      x.fillStyle = ['#ffd166', '#ff7b9c', '#8be9fd'][b % 3];
+      for (let k = 0; k < 40; k++) {
+        const q = k * Math.PI / 20, R = ease(a / 2) * (k % 2 ? 190 : 115);
+        x.beginPath(); x.arc(cx + Math.cos(q) * R, cy + Math.sin(q) * R + a * a * 9, 5, 0, 7); x.fill();
+      }
+    }
+    x.globalAlpha = 1; return;
+  }
+  for (let i = 0; i < 70; i++) {
+    let X = rnd(i) * 1920, Y = rnd(i + 99) * 1080, r = 3 + rnd(i + 50) * 6;
+    x.globalAlpha = .7;
+    if (type === 'stars') { Y *= .5; r *= .5; x.globalAlpha = .3 + .6 * Math.abs(Math.sin(u + i)); }
+    else if (type === 'bubbles') Y = 1080 - (Y + u * 70) % 1080;
+    else { Y = (Y + u * (50 + r * 8)) % 1080; X += Math.sin(u + i) * 40; }
+    x.fillStyle = type === 'petals' ? '#ffc4d6' : '#ffffff';
+    x.beginPath(); x.ellipse(X, Y, r, type === 'petals' ? r * .55 : r, i + u * .5, 0, 7); x.fill();
+  }
+  x.globalAlpha = 1;
+}
+function draw(time) {
+  const i = Math.min(S.length - 1, Math.floor(time / D)), u = time - i * D, s = S[i];
+  const g = x.createLinearGradient(0, 0, 0, 1080);
+  g.addColorStop(0, s.c[0]); g.addColorStop(1, s.c[1]);
+  x.fillStyle = g; x.fillRect(0, 0, 1920, 1080);
+  const im = photos[i];
+  if (im) {
+    const k = Math.max(1920 / im.width, 1080 / im.height) * (1.03 + u * .008);
+    x.drawImage(im, 960 - im.width * k / 2, 540 - im.height * k / 2, im.width * k, im.height * k);
+    x.fillStyle = '#0004'; x.fillRect(0, 0, 1920, 1080);
+  } else ground(s.g, u);
+  effects(s.fx, u);
+
+  const card = s.r.length > 0, a = ease(u / 1.2);
+  if (!im) s.e.forEach((e, k) => {
+    const pop = ease((u - .5 - k * .5) / .9); if (!pop) return;
+    x.save();
+    x.translate((card ? 1010 : 560) + k * (card ? 300 : 400), 560 + Math.sin(u * 1.6 + k * 2) * 24);
+    x.rotate(Math.sin(u + k) * .06); x.scale(pop, pop);
+    text(e, 0, 0, 210, '#fff', 'center', false); x.restore();
+  });
+  x.globalAlpha = a; x.shadowColor = '#0008'; x.shadowBlur = 18;
+  if (card) {
+    box(100 - (1 - a) * 200, 80, 190, 70, 35, '#ff8fa3');
+    text(s.s, 195 - (1 - a) * 200, 116, 38, '#fff', 'center');
+    text(s.t, 100 - (1 - a) * 200, 225, 88, '#fff');
+  } else {
+    text(s.t, 960, 220 - (1 - a) * 60, 125, '#fff', 'center');
+    text(s.s, 960, 345, 50, '#fff3d6', 'center');
+  }
+  x.shadowBlur = 0; x.globalAlpha = 1;
+
+  if (card) {
+    const q = ease((u - .8) / 1);
+    x.save(); x.globalAlpha = q; x.translate((q - 1) * 150, 0);
+    box(100, 340, 640, 460, 36, '#fffaf0ee');
+    text('📍 今日路線', 150, 400, 40, '#c8506b');
+    x.fillStyle = '#ffb3c1'; x.fillRect(167, 480, 6, 240 * clamp((u - 1.5) / 5));
+    s.r.forEach((r, k) => {
+      x.globalAlpha = q * clamp((u - 1.5 - k * 2) / .6);
+      x.beginPath(); x.arc(170, 480 + k * 120, 22, 0, 7); x.fillStyle = '#ff8fa3'; x.fill();
+      text(k + 1, 170, 482 + k * 120, 26, '#fff', 'center');
+      text(r, 220, 482 + k * 120, 44, '#3b3550');
+    });
+    x.restore();
+  }
+  const n = Math.min(2, Math.floor(u / 4)), v = u - n * 4;
+  x.globalAlpha = clamp(v / .4) * clamp((4 - v) / .4);
+  box(360, 900, 1200, 100, 50, '#000a');
+  text(s.cap[n], 960, 952, 50, '#fff', 'center');
+  x.globalAlpha = 1 - clamp(u / .7) * clamp((D - u) / .7);
+  x.fillStyle = '#0d1022'; x.fillRect(0, 0, 1920, 1080);
+  x.globalAlpha = 1;
+  x.fillStyle = '#ff8fa3'; x.fillRect(0, 1070, 1920 * time / TOTAL, 10);
+}
+function music(ac, out) {
+  const master = ac.createGain(); master.gain.value = .5; master.connect(out);
+  const t0 = ac.currentTime;
+  const note = (f, t, len, vol, type) => {
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.type = type; o.frequency.value = f;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .03);
+    g.gain.exponentialRampToValueAtTime(.001, t + len);
+    o.connect(g); g.connect(master); o.start(t); o.stop(t + len);
+  };
+  const mel = [523.25, 587.33, 659.25, 783.99, 880], bass = [130.81, 110, 87.31, 98];
+  for (let k = 0; k * .5 < TOTAL - 2; k++) {
+    if (rnd(k % 32 + 3) > .25) note(mel[Math.floor(rnd(k % 32) * 5)], t0 + k * .5, 1.4, .16, 'triangle');
+    if (k % 4 === 0) note(bass[(k / 4) % 4], t0 + k * .5, 2, .22, 'sine');
+  }
+  master.gain.setValueAtTime(.5, t0 + TOTAL - 4);
+  master.gain.linearRampToValueAtTime(0, t0 + TOTAL);
+}
+function lock(b) { ['play', 'rec', 'files'].forEach(id => $(id).disabled = b); }
+
+async function run(record) {
+  lock(true);
+  let ac;
+  try {
+    ac = new AudioContext(); await ac.resume();
+    const bus = ac.createGain(); bus.connect(ac.destination);
+    let mr;
+    if (record) {
+      const dest = ac.createMediaStreamDestination(); bus.connect(dest);
+      const stream = new MediaStream([...cv.captureStream(30).getVideoTracks(), ...dest.stream.getAudioTracks()]);
+      const type = ['video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm'].find(m => MediaRecorder.isTypeSupported(m));
+      const chunks = [];
+      mr = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 8e6 });
+      mr.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+      mr.onstop = () => {
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(new Blob(chunks, { type }));
+        link.download = 'Japan-2027.' + (type.includes('mp4') ? 'mp4' : 'webm');
+        link.click(); $('msg').textContent = 'Saved to Downloads: ' + link.download;
+      };
+      draw(0); mr.start(1000);
+    }
+    music(ac, bus);
+    const start = ac.currentTime;
+    const frame = () => {
+      const t = ac.currentTime - start;
+      if (t >= TOTAL) {
+        if (mr) mr.stop(); else $('msg').textContent = 'Finished';
+        setTimeout(() => ac.close(), 500); lock(false); return;
+      }
+      draw(t);
+      $('msg').textContent = `${record ? '⏺ Recording, keep this tab visible' : '▶ Playing'}: ${Math.floor(t)} / ${TOTAL}s`;
+      requestAnimationFrame(frame);
+    };
+    frame();
+  } catch (e) {
+    $('msg').textContent = 'Error: ' + e.message;
+    if (ac) ac.close();
+    lock(false);
+  }
+}
+$('play').onclick = () => run(false);
+$('rec').onclick = () => run(true);
+$('files').onchange = async e => {
+  for (const f of e.target.files) {
+    const n = parseInt(f.name, 10);
+    if (n >= 0 && n < S.length) {
+      try { photos[n] = await createImageBitmap(f); }
+      catch { $('msg').textContent = 'Cannot open ' + f.name + '. Please use JPG or PNG.'; return; }
+    }
+  }
+  $('msg').textContent = 'Photos loaded for scenes: ' + Object.keys(photos).join(', ');
+  draw(3);
+};
+draw(3);
+</script>
+</body>
+</html>
